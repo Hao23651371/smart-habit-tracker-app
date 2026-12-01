@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { TamaguiProvider, Theme } from 'tamagui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AppThemeProvider, useAppTheme } from '../theme/ThemeContext';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -24,6 +26,7 @@ import { useNotificationResponse } from '../hooks/useNotificationResponse';
 import { rescheduleAll, requestPermission } from '../utils/notifications';
 import { getReminderCopy } from '../utils/reminderCopy';
 import { ReminderBanner } from '../components/ReminderBanner';
+import { BrandSplashOverlay } from '../components/BrandSplashOverlay';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,7 +42,7 @@ function AuthNavigationGuard() {
   const router = useRouter();
   const segments = useSegments();
   const dispatch = useAppDispatch();
-  const { isAuthenticated, isLoading } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, isLoading, user } = useAppSelector((state) => state.auth);
   const [initialCheckDone, setInitialCheckDone] = useState(false);
 
   useEffect(() => {
@@ -70,12 +73,17 @@ function AuthNavigationGuard() {
   useEffect(() => {
     if (!initialCheckDone) return;
     const inAuthGroup = segments[0] === '(auth)';
+    const inOnboarding = segments[0] === 'onboarding';
+    const needsOnboarding = isAuthenticated && user?.onboarding?.completed === false;
+
     if (!isAuthenticated && !inAuthGroup) {
       router.replace('/(auth)/login');
-    } else if (isAuthenticated && inAuthGroup) {
+    } else if (needsOnboarding && !inOnboarding) {
+      router.replace('/onboarding' as any);
+    } else if (isAuthenticated && !needsOnboarding && (inAuthGroup || inOnboarding)) {
       router.replace('/(tabs)' as any);
     }
-  }, [isAuthenticated, initialCheckDone, segments, router]);
+  }, [isAuthenticated, user?.onboarding?.completed, initialCheckDone, segments, router]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -85,21 +93,7 @@ function AuthNavigationGuard() {
           title: 'Smart Habit - Habit Tracker App',
         }}
       />
-      {(!initialCheckDone || isLoading) && (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              justifyContent: 'center',
-              alignItems: 'center',
-              backgroundColor: colors.background,
-              zIndex: 99999,
-            },
-          ]}
-        >
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      )}
+      {(!initialCheckDone || isLoading) && <BrandSplashOverlay />}
     </View>
   );
 }
@@ -149,6 +143,19 @@ function AppReminderController() {
   );
 }
 
+function RootContent() {
+  const { isDark } = useAppTheme();
+
+  return (
+    <TamaguiProvider config={tamaguiConfig} defaultTheme={isDark ? 'dark' : 'light'}>
+      <Theme name={isDark ? 'dark' : 'light'}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <AppReminderController />
+      </Theme>
+    </TamaguiProvider>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
@@ -159,17 +166,16 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaProvider>
-      <Provider store={store}>
-        <QueryClientProvider client={queryClient}>
-          <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
-            <Theme name="light">
-              <StatusBar style="dark" />
-              <AppReminderController />
-            </Theme>
-          </TamaguiProvider>
-        </QueryClientProvider>
-      </Provider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AppThemeProvider>
+          <Provider store={store}>
+            <QueryClientProvider client={queryClient}>
+              <RootContent />
+            </QueryClientProvider>
+          </Provider>
+        </AppThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

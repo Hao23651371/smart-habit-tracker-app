@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   TextInput,
+  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -20,6 +21,7 @@ import {
   Skeleton,
 } from '../../components';
 import { colors, radii, fontSizes, shadows } from '../../theme/tokens';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { useHabits } from '../../hooks/useHabits';
 import { useLogs } from '../../hooks/useLogs';
 import { DEFAULT_CATEGORIES as mockCategories } from '../../constants/categories';
@@ -29,9 +31,10 @@ import { Habit } from '../../types';
 export default function HabitsScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const { themeColors } = useAppTheme();
   const isWide = width >= 768;
 
-  const { habits, isLoading } = useHabits();
+  const { habits, isLoading, deleteHabit } = useHabits();
   const { logs } = useLogs();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -142,6 +145,17 @@ export default function HabitsScreen() {
                   } else {
                     router.push(`/habit/${h._id}` as any);
                   }
+                }}
+                onEdit={() => router.push(`/habit/form?id=${h._id}` as any)}
+                onDelete={() => {
+                  Alert.alert('Xóa thói quen', `Bạn có chắc muốn xóa "${h.title}"?`, [
+                    { text: 'Hủy', style: 'cancel' },
+                    {
+                      text: 'Xóa',
+                      style: 'destructive',
+                      onPress: () => deleteHabit(h._id),
+                    },
+                  ]);
                 }}
               />
             );

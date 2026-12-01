@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, radii, fontSizes, shadows } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeContext';
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -24,6 +25,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   children,
 }) => {
+  const { themeColors } = useAppTheme();
+
   return (
     <Modal
       visible={visible}
@@ -44,21 +47,21 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           style={styles.sheetContainer}
           pointerEvents="box-none"
         >
-          <View style={styles.sheetBody}>
+          <View style={[styles.sheetBody, { backgroundColor: themeColors.card }]}>
             {/* Thanh kéo trang trí */}
             <View style={styles.dragHandleContainer}>
-              <View style={styles.dragHandle} />
+              <View style={[styles.dragHandle, { backgroundColor: themeColors.border }]} />
             </View>
 
             {/* Header */}
-            <View style={styles.header}>
-              <Text style={styles.title}>{title}</Text>
+            <View style={[styles.header, { borderBottomColor: themeColors.borderLight }]}>
+              <Text style={[styles.title, { color: themeColors.textPrimary }]}>{title}</Text>
               <TouchableOpacity
                 onPress={onClose}
                 style={styles.closeButton}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Feather name="x" size={20} color={colors.textSecondary} />
+                <Feather name="x" size={20} color={themeColors.textSecondary} />
               </TouchableOpacity>
             </View>
 

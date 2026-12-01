@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { colors, fontSizes } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeContext';
 
 export interface AppHeaderProps {
   title: string;
@@ -20,6 +21,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   showBack,
   onBackPress,
 }) => {
+  const { themeColors } = useAppTheme();
+
   return (
     <View style={styles.container}>
       <View style={styles.leftRow}>
@@ -29,22 +32,27 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             style={styles.backButton}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Feather name="arrow-left" size={22} color={colors.textPrimary} />
+            <Feather name="arrow-left" size={22} color={themeColors.textPrimary} />
           </TouchableOpacity>
         )}
         <View>
-          <Text style={styles.title}>{title}</Text>
-          {Boolean(subtitle) && <Text style={styles.subtitle}>{subtitle}</Text>}
+          <Text style={[styles.title, { color: themeColors.textPrimary }]}>{title}</Text>
+          {Boolean(subtitle) && (
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>{subtitle}</Text>
+          )}
         </View>
       </View>
 
       {Boolean(rightIcon) && (
         <TouchableOpacity
           onPress={onRightPress}
-          style={styles.rightButton}
+          style={[
+            styles.rightButton,
+            { backgroundColor: themeColors.card, borderColor: themeColors.border },
+          ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Feather name={rightIcon!} size={22} color={colors.textPrimary} />
+          <Feather name={rightIcon!} size={22} color={themeColors.textPrimary} />
         </TouchableOpacity>
       )}
     </View>

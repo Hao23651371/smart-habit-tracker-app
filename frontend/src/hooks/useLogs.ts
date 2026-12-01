@@ -2,13 +2,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { logApi } from '../api/logApi';
 import { formatDate } from '../utils/date';
 import { HabitLog } from '../types';
+import { useAppSelector } from '../store/store';
 
 export function useLogs() {
   const queryClient = useQueryClient();
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
   const logsQuery = useQuery({
     queryKey: ['logs'],
     queryFn: logApi.getLogs,
+    enabled: isAuthenticated,
   });
 
   const toggleCheckMutation = useMutation({

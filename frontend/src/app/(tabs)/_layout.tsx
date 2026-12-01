@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,13 @@ import {
   StyleSheet,
   useWindowDimensions,
   Platform,
+  Keyboard,
 } from 'react-native';
 import { Tabs, useRouter, usePathname } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fontSizes, radii, shadows } from '../../theme/tokens';
+import { useAppTheme } from '../../theme/ThemeContext';
 
 const TAB_CONFIG: Array<{ name: string; path: string; label: string; icon: any }> = [
   { name: 'index', path: '/(tabs)', label: 'Hôm nay', icon: 'check-circle' },
@@ -27,6 +29,7 @@ const TAB_CONFIG: Array<{ name: string; path: string; label: string; icon: any }
 function WideNavigationRail() {
   const router = useRouter();
   const pathname = usePathname();
+  const { themeColors } = useAppTheme();
 
   const isRouteActive = (item: (typeof TAB_CONFIG)[0]) => {
     if (item.name === 'index') {
@@ -41,7 +44,12 @@ function WideNavigationRail() {
   };
 
   return (
-    <View style={styles.railContainer}>
+    <View
+      style={[
+        styles.railContainer,
+        { backgroundColor: themeColors.card, borderRightColor: themeColors.border },
+      ]}
+    >
       {/* Logo Thương hiệu */}
       <View style={styles.railLogoWrapper}>
         <View style={styles.railLogo}>
@@ -49,7 +57,7 @@ function WideNavigationRail() {
         </View>
         <View>
           <Text style={styles.railLogoTitle}>Smart Habit</Text>
-          <Text style={styles.railLogoSubtitle}>Tracker</Text>
+          <Text style={[styles.railLogoSubtitle, { color: themeColors.textSecondary }]}>Tracker</Text>
         </View>
       </View>
 
@@ -62,17 +70,21 @@ function WideNavigationRail() {
               key={item.name}
               activeOpacity={0.8}
               onPress={() => router.replace(item.path as any)}
-              style={[styles.railItem, isActive && styles.railItemActive]}
+              style={[
+                styles.railItem,
+                isActive && [styles.railItemActive, { backgroundColor: themeColors.primaryLight }],
+              ]}
             >
               <Feather
                 name={item.icon}
                 size={20}
-                color={isActive ? colors.primary : colors.textSecondary}
+                color={isActive ? colors.primary : themeColors.textSecondary}
                 style={styles.railItemIcon}
               />
               <Text
                 style={[
                   styles.railItemText,
+                  { color: themeColors.textSecondary },
                   isActive && styles.railItemTextActive,
                 ]}
               >
@@ -89,7 +101,30 @@ function WideNavigationRail() {
 export default function TabLayout() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { themeColors } = useAppTheme();
   const isWide = width >= 768;
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    // Android resizes the tab navigator when the keyboard opens. Hide the
+    // mobile tab bar during text entry so the five tabs stay out of the way.
+    if (Platform.OS === 'web' || isWide) {
+      setKeyboardVisible(false);
+      return;
+    }
+
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardVisible(true);
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [isWide]);
 
   // 1. Chiều cao tab bar: khoảng 64 + safe area bottom inset, không để bị cắt chữ
   const bottomInset = Math.max(insets.bottom, 8);
@@ -110,9 +145,13 @@ export default function TabLayout() {
             headerShown: false,
             tabBarStyle: isWide
               ? { display: 'none' }
+              : keyboardVisible
+                ? { display: 'none' }
               : [
                   styles.bottomBarContainer,
                   {
+                    backgroundColor: themeColors.card,
+                    borderTopColor: themeColors.border,
                     height: tabHeight,
                     paddingTop: 8,
                     paddingBottom: bottomInset,
@@ -129,7 +168,7 @@ export default function TabLayout() {
               },
             ],
             tabBarActiveTintColor: colors.primary,
-            tabBarInactiveTintColor: colors.textSecondary,
+            tabBarInactiveTintColor: themeColors.textSecondary,
           }}
         >
           <Tabs.Screen

@@ -6,6 +6,7 @@
 export interface UserOnboarding {
   completed: boolean;
   goals: string[];
+  priorityReason?: string;
   level: 'gentle' | 'moderate' | 'challenging';
   reminderSlots: string[];
 }
@@ -24,6 +25,8 @@ export interface User {
   email: string;
   avatarUrl?: string;
   avatar?: string;
+  avatarColor?: string;
+  bio?: string;
   role?: string;
   onboarding: UserOnboarding;
   settings: UserSettings;
