@@ -20,6 +20,7 @@ export interface FilterChipsProps {
   options: FilterOption[];
   selectedId: string;
   onSelect: (id: string) => void;
+  wrap?: boolean;
   appendAction?: {
     label: string;
     icon?: keyof typeof Feather.glyphMap;
@@ -31,15 +32,11 @@ export const FilterChips: React.FC<FilterChipsProps> = ({
   options,
   selectedId,
   onSelect,
+  wrap = false,
   appendAction,
 }) => {
-  return (
-    <View style={styles.container}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+  const chips = (
+    <>
         {options.map((opt) => {
           const isSelected = selectedId === opt.id;
           return (
@@ -98,7 +95,22 @@ export const FilterChips: React.FC<FilterChipsProps> = ({
             <Text style={styles.appendLabel}>{appendAction!.label}</Text>
           </TouchableOpacity>
         )}
-      </ScrollView>
+    </>
+  );
+
+  return (
+    <View style={styles.container}>
+      {wrap ? (
+        <View style={styles.wrappedContent}>{chips}</View>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {chips}
+        </ScrollView>
+      )}
     </View>
   );
 };
@@ -109,6 +121,12 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   scrollContent: {
+    paddingHorizontal: 2,
+    gap: 8,
+  },
+  wrappedContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 2,
     gap: 8,
   },

@@ -19,20 +19,24 @@ import {
   PrimaryButton,
 } from '../../components';
 import { colors, radii, fontSizes, shadows } from '../../theme/tokens';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { useHabits } from '../../hooks/useHabits';
 import { useLogs } from '../../hooks/useLogs';
 import { useStats } from '../../hooks/useStats';
+import { useDailyMood, MOOD_OPTIONS } from '../../hooks/useDailyMood';
 import { useAppSelector } from '../../store/store';
 import { formatDate, getVietnameseDateText, getCurrentWeekDays } from '../../utils/date';
 
 export default function CalendarScreen() {
   const { width } = useWindowDimensions();
+  const { themeColors } = useAppTheme();
   const isWide = width >= 768;
 
   const user = useAppSelector((state) => state.auth.user);
   const { habits, isLoading: loadingHabits } = useHabits();
   const { logs, isLoading: loadingLogs, toggleCheck } = useLogs();
   const { stats } = useStats();
+  const { getMoodForDate } = useDailyMood();
 
   const [activeTab, setActiveTab] = useState<number>(0); // 0: Lịch, 1: Thống kê
   const [selectedHabitFilter, setSelectedHabitFilter] = useState<string>('all');
@@ -826,13 +830,18 @@ export default function CalendarScreen() {
             />
           </View>
 
-          <View style={styles.dayDetailCard}>
+          <View
+            style={[
+              styles.dayDetailCard,
+              { backgroundColor: themeColors.card, borderColor: themeColors.border },
+            ]}
+          >
             <View style={styles.dayDetailHeaderRow}>
               <View>
-                <Text style={styles.dayDetailTitle}>
+                <Text style={[styles.dayDetailTitle, { color: themeColors.textPrimary }]}>
                   {getVietnameseDateText(selectedDate)}
                 </Text>
-                <Text style={styles.dayDetailSubtext}>
+                <Text style={[styles.dayDetailSubtext, { color: themeColors.textSecondary }]}>
                   Hoàn thành: {selectedDayDoneCount}/{selectedDayTotal} thói quen ({selectedDayPercent}%)
                 </Text>
               </View>
@@ -842,6 +851,50 @@ export default function CalendarScreen() {
                 </View>
               )}
             </View>
+
+            {/* Tâm trạng & Nhật ký ngày đã chọn */}
+            {(() => {
+              const dayMood = getMoodForDate(selectedDate);
+              if (!dayMood) return null;
+              const moodMeta = MOOD_OPTIONS.find((m) => m.id === dayMood.mood);
+              return (
+                <View
+                  style={{
+                    marginTop: 12,
+                    padding: 10,
+                    borderRadius: radii.md,
+                    backgroundColor: moodMeta?.bg || themeColors.subtleBg,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
+                >
+                  <Text style={{ fontSize: 22 }}>{moodMeta?.emoji || '😄'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: fontSizes.caption,
+                        fontWeight: '700',
+                        color: moodMeta?.color || themeColors.textPrimary,
+                      }}
+                    >
+                      Tâm trạng: {moodMeta?.label || 'Tốt'}
+                    </Text>
+                    {Boolean(dayMood.note) && (
+                      <Text
+                        style={{
+                          fontSize: fontSizes.caption,
+                          color: colors.textPrimary,
+                          marginTop: 2,
+                        }}
+                      >
+                        “{dayMood.note}”
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              );
+            })()}
 
             <View style={{ marginTop: 12, gap: 8 }}>
               {selectedDayItems.map(({ habit, isDone }) => (
@@ -1369,7 +1422,7 @@ export default function CalendarScreen() {
     </View>
   );
 
-  // Cờ cấu hình: Ẩn tab thống kê đối với người dùng thông thường, sẵn sàng tái sử dụng khi phát triển trang Admin
+  // Cờ cấu hình: Tạm ẩn tab Thống kê theo yêu cầu (đặt true khi cần mở lại)
   const SHOW_ADMIN_STATS = false;
 
   return (

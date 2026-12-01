@@ -1,7 +1,9 @@
 package com.smarthabit.backend.controller;
 
 import com.smarthabit.backend.dto.request.LoginRequest;
+import com.smarthabit.backend.dto.request.OnboardingRequest;
 import com.smarthabit.backend.dto.request.RegisterRequest;
+import com.smarthabit.backend.dto.request.UpdateProfileRequest;
 import com.smarthabit.backend.dto.response.ApiResponse;
 import com.smarthabit.backend.dto.response.AuthResponse;
 import com.smarthabit.backend.entity.User;
@@ -35,6 +37,23 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponse>> getProfile(@AuthenticationPrincipal User currentUser) {
         AuthResponse response = authService.getProfile(currentUser);
         return ResponseEntity.ok(ApiResponse.ok(response, "Lấy thông tin tài khoản thành công"));
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<ApiResponse<AuthResponse>> updateProfile(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestBody UpdateProfileRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(currentUser, request), "Đã cập nhật hồ sơ"));
+    }
+
+    @PutMapping("/onboarding")
+    public ResponseEntity<ApiResponse<AuthResponse>> updateOnboarding(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestBody OnboardingRequest request
+    ) {
+        AuthResponse response = authService.updateOnboarding(currentUser, request);
+        return ResponseEntity.ok(ApiResponse.ok(response, "Lưu thông tin onboarding thành công!"));
     }
 
     @PostMapping("/change-password")

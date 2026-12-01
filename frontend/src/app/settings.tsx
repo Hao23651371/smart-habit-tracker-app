@@ -20,6 +20,7 @@ import {
 } from '../components';
 import { ReminderBanner } from '../components/ReminderBanner';
 import { colors, radii, fontSizes, shadows } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeContext';
 import { useAppDispatch, useAppSelector } from '../store/store';
 import { logout, updateUser } from '../store/authSlice';
 import { authApi } from '../api/authApi';
@@ -66,8 +67,8 @@ export default function SettingsScreen() {
     body: string;
   } | null>(null);
 
-  // 2. Giao diện sáng / tối (Dark mode)
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  // 2. Giao diện sáng / tối (Dark mode) đồng bộ toàn ứng dụng
+  const { isDark: isDarkMode, setDarkMode } = useAppTheme();
 
   // 3. Tính năng mới đề xuất hữu ích
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
@@ -107,10 +108,6 @@ export default function SettingsScreen() {
         }
       }
     });
-
-    storage.getItem('app_theme').then((theme) => {
-      if (theme === 'dark') setIsDarkMode(true);
-    });
   }, []);
 
   // Màu sắc giao diện thích ứng Sáng / Tối dịu mắt
@@ -144,10 +141,9 @@ export default function SettingsScreen() {
         statusBg: colors.primaryLight,
       };
 
-  // Lưu cài đặt Dark Mode
+  // Lưu cài đặt Dark Mode toàn app
   const handleToggleDarkMode = async (value: boolean) => {
-    setIsDarkMode(value);
-    await storage.setItem('app_theme', value ? 'dark' : 'light');
+    await setDarkMode(value);
   };
 
   // Bật/tắt thông báo
@@ -398,8 +394,8 @@ export default function SettingsScreen() {
       {/* Card Hồ sơ tóm tắt đầu trang */}
       <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={styles.profileRow}>
-          <View style={[styles.avatarCircle, { backgroundColor: theme.primaryLight }]}>
-            <Text style={[styles.avatarText, { color: theme.primaryText }]}>
+          <View style={[styles.avatarCircle, { backgroundColor: user?.avatarColor || theme.primaryLight }]}>
+            <Text style={[styles.avatarText, { color: user?.avatarColor ? '#FFFFFF' : theme.primaryText }]}>
               {displayName.charAt(0).toUpperCase()}
             </Text>
           </View>

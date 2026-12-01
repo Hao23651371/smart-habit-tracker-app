@@ -22,31 +22,39 @@ import {
   BottomSheet,
   CelebrationModal,
   AchievementUnlockModal,
+  FocusTimerModal,
+  DailyMoodCard,
 } from '../../components';
 import { colors, radii, fontSizes, shadows } from '../../theme/tokens';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { useHabits } from '../../hooks/useHabits';
 import { useLogs } from '../../hooks/useLogs';
 import { useStats } from '../../hooks/useStats';
 import { useAchievements } from '../../hooks/useAchievements';
+import { useHabitCounters } from '../../hooks/useHabitCounters';
 import { useAppSelector } from '../../store/store';
+import { DailyWaterCard } from '../../components/DailyWaterCard';
 import { formatDate, getGreeting, getVietnameseDateText, calculateHabitStreak } from '../../utils/date';
-import { Achievement } from '../../types';
+import { Achievement, Habit } from '../../types';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
+  const { themeColors } = useAppTheme();
   const isWide = width >= 768;
 
   const { user } = useAppSelector((state) => state.auth);
-  const { habits, isLoading: loadingHabits } = useHabits();
+  const { habits, isLoading: loadingHabits, deleteHabit } = useHabits();
   const { logs, toggleCheck, isLoading: loadingLogs } = useLogs();
   const { stats } = useStats();
-  const { achievements, userAchievements, isUnlocked } = useAchievements();
+  const { achievements, userAchievements } = useAchievements();
+  const { getCount, setCount } = useHabitCounters();
 
   const [activeSlot, setActiveSlot] = useState<string>('all');
   const [showNotifications, setShowNotifications] = useState<boolean>(false);
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [unlockedAchievementAlert, setUnlockedAchievementAlert] = useState<Achievement | null>(null);
+  const [timerHabit, setTimerHabit] = useState<Habit | null>(null);
   const todayStr = formatDate();
 
   // 1. Lọc thói quen active
@@ -288,6 +296,34 @@ export default function HomeScreen() {
     }
   };
 
+  const handleIncrementCounter = async (habit: Habit) => {
+    const current = getCount(habit._id, todayStr);
+    const target = habit.targetValue || 1;
+    const next = current + 1;
+    await setCount(habit._id, next, todayStr);
+    if (next >= target && !doneHabitIds.has(habit._id)) {
+      await handleToggle(habit._id);
+    }
+  };
+
+  const handleTimerComplete = async (habit: Habit) => {
+    setTimerHabit(null);
+    if (!doneHabitIds.has(habit._id)) {
+      await handleToggle(habit._id);
+    }
+  };
+
+  const handleSwipeDelete = (habit: Habit) => {
+    Alert.alert('Xóa thói quen', `Bạn có chắc muốn xóa "${habit.title}"?`, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: () => deleteHabit(habit._id),
+      },
+    ]);
+  };
+
   const displayName = user?.name || user?.fullName || 'An';
   const firstName = displayName.split(' ').pop() || 'An';
 
@@ -309,15 +345,22 @@ export default function HomeScreen() {
       {/* Lời chào & Ngày */}
       <View style={styles.greetingRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.greetingText}>{getGreeting(firstName)}</Text>
-          <Text style={styles.dateText}>{getVietnameseDateText()}</Text>
+          <Text style={[styles.greetingText, { color: themeColors.textPrimary }]}>
+            {getGreeting(firstName)}
+          </Text>
+          <Text style={[styles.dateText, { color: themeColors.textSecondary }]}>
+            {getVietnameseDateText()}
+          </Text>
         </View>
         <TouchableOpacity
-          style={styles.bellButton}
+          style={[
+            styles.bellButton,
+            { backgroundColor: themeColors.card, borderColor: themeColors.border },
+          ]}
           onPress={() => setShowNotifications(true)}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Feather name="bell" size={20} color={colors.textPrimary} />
+          <Feather name="bell" size={20} color={themeColors.textPrimary} />
           {notificationList.filter((n) => n.type !== 'completed').length > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>
@@ -334,14 +377,21 @@ export default function HomeScreen() {
       </View>
 
       {/* Thẻ tiến độ hôm nay */}
-      <View style={styles.progressCard}>
+      <View
+        style={[
+          styles.progressCard,
+          { backgroundColor: themeColors.card, borderColor: themeColors.border },
+        ]}
+      >
         <View style={styles.progressContent}>
           <ProgressRing progress={progressPercent} size={88} />
           <View style={styles.progressTextWrapper}>
-            <Text style={styles.progressRatio}>
+            <Text style={[styles.progressRatio, { color: themeColors.textPrimary }]}>
               Đã xong <Text style={{ color: colors.primary }}>{doneCount}/{totalToday}</Text> thói quen
             </Text>
-            <Text style={styles.motivationalText}>{motivationalQuote}</Text>
+            <Text style={[styles.motivationalText, { color: themeColors.textSecondary }]}>
+              {motivationalQuote}
+            </Text>
           </View>
         </View>
       </View>
@@ -350,29 +400,43 @@ export default function HomeScreen() {
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => router.push('/(tabs)/calendar' as any)}
-        style={styles.weekCard}
+        style={[
+          styles.weekCard,
+          { backgroundColor: themeColors.primaryLight, borderColor: themeColors.border },
+        ]}
       >
         <View style={styles.weekCardLeft}>
-          <View style={styles.weekIconBadge}>
+          <View style={[styles.weekIconBadge, { backgroundColor: themeColors.card }]}>
             <Feather name="trending-up" size={18} color={colors.primary} />
           </View>
           <View>
-            <Text style={styles.weekCardTitle}>Tuần này: {weeklyRate}% hoàn thành</Text>
-            <Text style={styles.weekCardSubtitle}>Xem chi tiết biểu đồ & xu hướng</Text>
+            <Text style={[styles.weekCardTitle, { color: themeColors.primaryDark }]}>
+              Tuần này: {weeklyRate}% hoàn thành
+            </Text>
+            <Text style={[styles.weekCardSubtitle, { color: themeColors.textSecondary }]}>
+              Xem chi tiết biểu đồ & xu hướng
+            </Text>
           </View>
         </View>
-        <Feather name="chevron-right" size={20} color={colors.textSecondary} />
+        <Feather name="chevron-right" size={20} color={themeColors.textSecondary} />
       </TouchableOpacity>
+
+      {/* Thẻ Tâm trạng & Ghi chú nhanh (tách component riêng để gõ chữ không gây render lại toàn trang) */}
+      {user && <DailyWaterCard key={user._id} userId={user._id} />}
+      <DailyMoodCard />
     </View>
   );
 
   // Cột phải: Thói quen hôm nay (bắt đầu ngang hàng từ trên cùng khi wide)
   const rightColumn = (
     <View style={[styles.rightCol, isWide && styles.rightColWide]}>
-      <Text style={styles.sectionTitle}>Thói quen hôm nay</Text>
+      <Text style={[styles.sectionTitle, { color: themeColors.textPrimary }]}>
+        Thói quen hôm nay
+      </Text>
 
       {/* Filter Chips */}
       <FilterChips
+        wrap={!isWide}
         options={slotOptions}
         selectedId={activeSlot}
         onSelect={setActiveSlot}
@@ -399,8 +463,13 @@ export default function HomeScreen() {
                 variant="today"
                 isDone={false}
                 streak={streak}
+                currentCount={getCount(h._id, todayStr)}
                 onPress={() => router.push(`/habit/${h._id}` as any)}
                 onToggleCheck={() => handleToggle(h._id)}
+                onIncrementCount={() => handleIncrementCounter(h)}
+                onStartTimer={() => setTimerHabit(h)}
+                onEdit={() => router.push(`/habit/form?id=${h._id}` as any)}
+                onDelete={() => handleSwipeDelete(h)}
               />
             );
           })}
@@ -415,8 +484,11 @@ export default function HomeScreen() {
                 variant="today"
                 isDone={true}
                 streak={streak}
+                currentCount={h.targetValue || 1}
                 onPress={() => router.push(`/habit/${h._id}` as any)}
                 onToggleCheck={() => handleToggle(h._id)}
+                onEdit={() => router.push(`/habit/form?id=${h._id}` as any)}
+                onDelete={() => handleSwipeDelete(h)}
               />
             );
           })}
@@ -519,6 +591,14 @@ export default function HomeScreen() {
         visible={Boolean(unlockedAchievementAlert)}
         onClose={() => setUnlockedAchievementAlert(null)}
         onViewAchievements={() => router.push('/achievements' as any)}
+      />
+
+      {/* Đồng hồ tập trung Pomodoro cho thói quen tính theo phút */}
+      <FocusTimerModal
+        visible={Boolean(timerHabit)}
+        habit={timerHabit}
+        onClose={() => setTimerHabit(null)}
+        onComplete={handleTimerComplete}
       />
     </ScreenContainer>
   );
@@ -741,6 +821,69 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#86EFAC',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  moodCard: {
+    marginTop: 10,
+    borderRadius: radii.card,
+    padding: 14,
+    borderWidth: 1,
+    ...shadows.card,
+  },
+  moodHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  moodTitle: {
+    fontSize: fontSizes.body,
+    fontWeight: '700',
+  },
+  moodSavedText: {
+    fontSize: fontSizes.caption,
+    fontWeight: '700',
+    color: colors.success,
+  },
+  moodRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  moodPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: radii.button,
+    borderWidth: 1,
+  },
+  moodPillLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  moodNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  moodInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontSize: fontSizes.caption + 1,
+  },
+  moodSaveBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },

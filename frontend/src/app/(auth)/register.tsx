@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { colors, radii, fontSizes, shadows } from '../../theme/tokens';
 import { TextField, PrimaryButton } from '../../components';
 import { authApi } from '../../api/authApi';
@@ -22,6 +23,7 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 export default function RegisterScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
 
   const [fullName, setFullName] = useState('');
@@ -52,10 +54,10 @@ export default function RegisterScreen() {
 
     const emailTrim = email.trim();
     if (!emailTrim) {
-      setEmailError('Vui lòng nhập địa chỉ email/Gmail');
+      setEmailError('Vui lòng nhập địa chỉ email');
       isValid = false;
     } else if (!EMAIL_REGEX.test(emailTrim)) {
-      setEmailError('Email/Gmail không đúng định dạng (VD: example@gmail.com)');
+      setEmailError('Email không đúng định dạng (VD: example@gmail.com)');
       isValid = false;
     }
 
@@ -93,9 +95,10 @@ export default function RegisterScreen() {
         password,
       });
 
+      queryClient.clear();
       dispatch(setCredentials(data));
-      // Đăng ký thành công, chuyển hướng vào nhóm tabs chính
-      router.replace('/(tabs)' as any);
+      // Đăng ký thành công -> chuyển sang màn hình Onboarding chọn mục tiêu & thói quen gợi ý
+      router.replace('/onboarding' as any);
     } catch (err: any) {
       const backendMsg =
         err.response?.data?.message ||
@@ -168,7 +171,7 @@ export default function RegisterScreen() {
             />
 
             <TextField
-              label="Email / Gmail"
+              label="Email"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}

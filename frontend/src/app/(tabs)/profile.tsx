@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   View,
   Text,
@@ -24,73 +25,72 @@ import { logout, updateUser } from '../../store/authSlice';
 import { authApi } from '../../api/authApi';
 import { useStats } from '../../hooks/useStats';
 import { useAchievements } from '../../hooks/useAchievements';
-const fallbackUser = {
-  _id: 'usr_default',
-  name: 'An Nguyễn',
-  fullName: 'An Nguyễn',
-  email: 'annguyen@gmail.com',
-  avatarUrl: undefined as string | undefined,
-  avatar: undefined as string | undefined,
-  onboarding: {
-    completed: true,
-    goals: ['Rèn luyện sức khỏe', 'Đọc sách mỗi ngày'],
-    level: 'moderate' as const,
-    reminderSlots: ['morning', 'evening'],
-  },
-  settings: {
-    notificationsEnabled: true,
-    theme: 'light' as const,
-    language: 'vi' as const,
-  },
-  createdAt: new Date().toISOString(),
-};
+import { ProfilePriorities } from '../../components/ProfilePriorities';
+
+const AVATAR_COLORS = [
+  { label: 'Mặc định', value: '' },
+  { label: 'Tím', value: '#6D28D9' },
+  { label: 'Xanh dương', value: '#0369A1' },
+  { label: 'Xanh lá', value: '#047857' },
+  { label: 'Hồng', value: '#BE185D' },
+];
 
 export default function ProfileScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { user } = useAppSelector((state) => state.auth);
+  const { user, token, isLoading: isAuthLoading } = useAppSelector((state) => state.auth);
   const { stats } = useStats();
-  const { achievements, userAchievements, isUnlocked, getProgress } = useAchievements();
+  const { achievements, userAchievements, isUnlocked, getProgress, isLoading: badgesLoading } = useAchievements();
+  const accountQuery = useQuery({
+    queryKey: ['profile-account', user?._id],
+    queryFn: authApi.getAccountProfile,
+    enabled: Boolean(user && token && !token.endsWith('.demo_token')),
+    retry: false,
+  });
 
   const [editProfileVisible, setEditProfileVisible] = useState(false);
   const [editedName, setEditedName] = useState(user?.name || user?.fullName || '');
+  const [editedBio, setEditedBio] = useState('');
+  const [editedAvatarColor, setEditedAvatarColor] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const [showAchievementBoard, setShowAchievementBoard] = useState(false);
 
-  // Theo dõi uống nước mỗi ngày
-  const [waterIntake, setWaterIntake] = useState<number>(1250); // ml
-  const WATER_GOAL = 2000;
-  const waterPercent = Math.min(100, Math.round((waterIntake / WATER_GOAL) * 100));
+  const displayName = user?.name || user?.fullName || 'Người dùng';
+  const avatarUri = user?.avatarUrl || user?.avatar;
+  const createdAt = accountQuery.data?.createdAt;
+  const joinedDate = createdAt ? new Date(createdAt) : null;
+  const recentAchievements = [...userAchievements]
+    .sort((a, b) => (Date.parse(b.unlockedAt) || 0) - (Date.parse(a.unlockedAt) || 0))
+    .flatMap((entry) => {
+      const achievement = entry.achievement ?? achievements.find((item) => item._id === entry.achievementId);
+      return achievement ? [achievement] : [];
+    })
+    .slice(0, 4);
+  const firstBadge = achievements.find((achievement) => achievement.code === 'FIRST_HABIT');
 
-  const handleAddWater = (amount: number) => {
-    setWaterIntake((prev) => {
-      const next = prev + amount;
-      if (next >= WATER_GOAL && prev < WATER_GOAL) {
-        Alert.alert('Chúc mừng! 🌊', 'Bạn đã hoàn thành mục tiêu 2,000ml nước hôm nay!');
-      }
-      return next;
-    });
-  };
-
-  const handleResetWater = () => {
-    setWaterIntake(0);
-  };
-
-  const currentUser = user || fallbackUser;
-  const displayName = currentUser.name || currentUser.fullName || 'Nguyễn Minh An';
-
-  // 4 huy hiệu gần nhất
-  const unlockedIds = new Set(userAchievements.map((ua) => ua.achievementId));
-  const recentAchievements = achievements.slice(0, 4);
-
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
+    if (!user || isSavingProfile) return;
     if (!editedName.trim()) {
-      Alert.alert('Lỗi', 'Tên không được để trống');
+      setProfileError('Nhập họ và tên của bạn.');
       return;
     }
-    dispatch(updateUser({ name: editedName.trim(), fullName: editedName.trim() }));
-    setEditProfileVisible(false);
-    Alert.alert('Thành công', 'Đã cập nhật tên hồ sơ');
+    setIsSavingProfile(true);
+    setProfileError('');
+    try {
+      const changes = await authApi.updateProfile({
+        fullName: editedName.trim(),
+        bio: editedBio.trim(),
+        avatarColor: editedAvatarColor,
+      });
+      dispatch(updateUser(changes));
+      setEditProfileVisible(false);
+    } catch {
+      setProfileError('Chưa lưu được hồ sơ. Vui lòng thử lại.');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleConfirmLogout = async () => {
@@ -100,6 +100,17 @@ export default function ProfileScreen() {
     router.replace('/(auth)/login');
   };
 
+  if (!user) {
+    return (
+      <ScreenContainer>
+        <AppHeader title="Hồ sơ cá nhân" />
+        <Text style={styles.profileEmail}>
+          {isAuthLoading ? 'Đang tải hồ sơ…' : 'Vui lòng đăng nhập để xem hồ sơ.'}
+        </Text>
+      </ScreenContainer>
+    );
+  }
+
   return (
     <ScreenContainer>
       <AppHeader title="Hồ sơ cá nhân" />
@@ -107,25 +118,33 @@ export default function ProfileScreen() {
       {/* 1. Avatar tròn, họ tên, email, ngày tham gia */}
       <View style={styles.profileHeaderCard}>
         <View style={styles.avatarRow}>
-          {currentUser.avatarUrl ? (
-            <Image source={{ uri: currentUser.avatarUrl }} style={styles.avatar} />
+          {avatarUri && !user.avatarColor ? (
+            <Image source={{ uri: avatarUri }} style={styles.avatar} />
           ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Text style={styles.avatarText}>{displayName.charAt(0)}</Text>
+            <View style={[styles.avatarPlaceholder, user.avatarColor ? { backgroundColor: user.avatarColor } : null]}>
+              <Text style={styles.avatarText}>{displayName.charAt(0).toUpperCase()}</Text>
             </View>
           )}
 
           <View style={{ flex: 1, marginLeft: 16 }}>
             <Text style={styles.profileName}>{displayName}</Text>
-            <Text style={styles.profileEmail}>{currentUser.email}</Text>
-            <Text style={styles.joinDateText}>Tham gia từ 01/10/2026</Text>
+            <Text style={styles.profileEmail}>{user.email}</Text>
+            {joinedDate && Number.isFinite(joinedDate.getTime()) && (
+              <Text style={styles.joinDateText}>
+                Tham gia từ {joinedDate.toLocaleDateString('vi-VN')}
+              </Text>
+            )}
           </View>
         </View>
+        {Boolean(user.bio) && <Text style={styles.profileBio}>{user.bio}</Text>}
 
         <TouchableOpacity
           style={styles.editProfileBtn}
           onPress={() => {
             setEditedName(displayName);
+            setEditedBio(user.bio ?? '');
+            setEditedAvatarColor(user.avatarColor ?? '');
+            setProfileError('');
             setEditProfileVisible(true);
           }}
         >
@@ -133,6 +152,8 @@ export default function ProfileScreen() {
           <Text style={styles.editProfileText}>Chỉnh sửa hồ sơ</Text>
         </TouchableOpacity>
       </View>
+
+      <ProfilePriorities key={user._id} onboarding={user.onboarding} />
 
       {/* 2. Lưới 4 StatCard */}
       <View style={styles.statsGrid}>
@@ -166,65 +187,6 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* 2.5. Thẻ Theo dõi Nước & Chuỗi Thủy Thần */}
-      <View style={styles.waterCard}>
-        <View style={styles.waterHeaderRow}>
-          <View style={styles.waterTitleWrap}>
-            <View style={styles.waterIconBadge}>
-              <Feather name="droplet" size={18} color="#0284C7" />
-            </View>
-            <View>
-              <Text style={styles.waterTitle}>Uống đủ nước mỗi ngày</Text>
-              <Text style={styles.waterSubtitle}>Mục tiêu: 2,000 ml • Thanh lọc & tỉnh táo</Text>
-            </View>
-          </View>
-          <View style={styles.waterStreakPill}>
-            <Text style={styles.waterStreakPillText}>🌊 Thủy thần</Text>
-          </View>
-        </View>
-
-        {/* Thanh tiến độ nước */}
-        <View style={styles.waterProgressSection}>
-          <View style={styles.waterProgressLabelRow}>
-            <Text style={styles.waterIntakeValue}>
-              {waterIntake.toLocaleString()} <Text style={styles.waterUnit}>/ {WATER_GOAL.toLocaleString()} ml</Text>
-            </Text>
-            <Text style={styles.waterPercentText}>{waterPercent}%</Text>
-          </View>
-          <View style={styles.waterBarTrack}>
-            <View style={[styles.waterBarFill, { width: `${waterPercent}%` }]} />
-          </View>
-        </View>
-
-        {/* Nút bấm thêm nhanh nước */}
-        <View style={styles.waterActionsRow}>
-          <TouchableOpacity
-            style={styles.waterBtn}
-            onPress={() => handleAddWater(250)}
-            activeOpacity={0.7}
-          >
-            <Feather name="plus" size={14} color="#0284C7" />
-            <Text style={styles.waterBtnText}>+250ml (1 ly)</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.waterBtn}
-            onPress={() => handleAddWater(500)}
-            activeOpacity={0.7}
-          >
-            <Feather name="plus" size={14} color="#0284C7" />
-            <Text style={styles.waterBtnText}>+500ml (1 chai)</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.waterResetBtn}
-            onPress={handleResetWater}
-            activeOpacity={0.7}
-          >
-            <Feather name="rotate-ccw" size={14} color={colors.textMuted} />
-          </TouchableOpacity>
-        </View>
-      </View>
 
       {/* 3. Thẻ Thành tích (Huy hiệu gần nhất + Xem tất cả) */}
       <View style={styles.sectionCard}>
@@ -250,46 +212,26 @@ export default function ProfileScreen() {
           onPress={() => setShowAchievementBoard(true)}
           activeOpacity={0.8}
         >
-          {recentAchievements.map((ach) => {
-            const isAchUnlocked = isUnlocked(ach._id);
-            return (
-              <View key={ach._id} style={styles.badgeMiniCol}>
-                <View
-                  style={[
-                    styles.badgeMiniCircle,
-                    isAchUnlocked ? styles.badgeMiniUnlocked : styles.badgeMiniLocked,
-                  ]}
-                >
-                  <Feather
-                    name={isAchUnlocked ? (ach.icon as any) || 'award' : 'lock'}
-                    size={18}
-                    color={isAchUnlocked ? '#FFFFFF' : colors.textMuted}
-                  />
-                </View>
-                <Text style={styles.badgeMiniName} numberOfLines={1}>
-                  {ach.name}
-                </Text>
+          {recentAchievements.map((achievement) => (
+            <View key={achievement._id} style={styles.badgeMiniCol}>
+              <View style={[styles.badgeMiniCircle, styles.badgeMiniUnlocked]}>
+                <Feather name={(achievement.icon as keyof typeof Feather.glyphMap) || 'award'} size={18} color="#FFFFFF" />
               </View>
-            );
-          })}
+              <Text style={styles.badgeMiniName} numberOfLines={1}>{achievement.name}</Text>
+            </View>
+          ))}
+          {recentAchievements.length === 0 && (
+            <Text style={styles.profileEmail}>
+              {badgesLoading
+                ? 'Đang tải huy hiệu…'
+                : firstBadge
+                  ? `Huy hiệu đầu tiên · ${firstBadge.name}. ${firstBadge.description}`
+                  : 'Chưa có huy hiệu đã mở khóa.'}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
 
-      {/* 4. Mục tiêu của tôi (chip lấy từ onboarding.goals) */}
-      <View style={styles.sectionCard}>
-        <View style={styles.sectionTitleRow}>
-          <Feather name="target" size={18} color={colors.primary} style={{ marginRight: 6 }} />
-          <Text style={styles.sectionCardTitle}>Mục tiêu của tôi</Text>
-        </View>
-        <View style={styles.goalsWrap}>
-          {currentUser.onboarding?.goals?.map((goal, idx) => (
-            <View key={idx} style={styles.goalChip}>
-              <Feather name="check" size={12} color={colors.primary} style={{ marginRight: 6 }} />
-              <Text style={styles.goalChipText}>{goal}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
 
       {/* 5. Menu tuỳ chọn */}
       <View style={styles.menuContainer}>
@@ -327,25 +269,58 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* BottomSheet Chỉnh sửa tên */}
       <BottomSheet
         visible={editProfileVisible}
-        onClose={() => setEditProfileVisible(false)}
+        onClose={() => { if (!isSavingProfile) setEditProfileVisible(false); }}
         title="Chỉnh sửa hồ sơ"
       >
-        <View style={{ gap: 12, paddingVertical: 6 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.profileForm}>
           <TextField
             label="Họ và tên"
             value={editedName}
             onChangeText={setEditedName}
             leftIcon="user"
+            editable={!isSavingProfile}
+            maxLength={80}
           />
+          <TextField
+            label="Giới thiệu bản thân (không bắt buộc)"
+            value={editedBio}
+            onChangeText={setEditedBio}
+            placeholder="Một vài dòng về bạn"
+            editable={!isSavingProfile}
+            maxLength={160}
+            multiline
+          />
+          <Text style={styles.profileFormLabel}>Màu ảnh đại diện chữ cái</Text>
+          <View style={styles.avatarChoices}>
+            {AVATAR_COLORS.map(({ label, value }) => {
+              const selected = value === editedAvatarColor;
+              return (
+                <TouchableOpacity
+                  key={label}
+                  accessibilityRole="radio"
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked: selected, disabled: isSavingProfile }}
+                  disabled={isSavingProfile}
+                  onPress={() => setEditedAvatarColor(value)}
+                  style={[styles.avatarChoice, { backgroundColor: value || colors.primary }]}
+                >
+                  {selected
+                    ? <Feather name="check" size={17} color="#FFFFFF" />
+                    : <Text style={styles.avatarChoiceLetter}>{editedName.trim().charAt(0).toUpperCase() || 'A'}</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {Boolean(profileError) && <Text accessibilityRole="alert" style={styles.profileError}>{profileError}</Text>}
           <PrimaryButton
             title="Lưu thay đổi"
             onPress={handleSaveProfile}
+            loading={isSavingProfile}
             style={{ marginTop: 8 }}
           />
-        </View>
+        </ScrollView>
       </BottomSheet>
 
       {/* BottomSheet Xác nhận Đăng xuất */}
@@ -494,6 +469,13 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  profileBio: { color: colors.textSecondary, fontSize: fontSizes.body, marginTop: 12 },
+  profileForm: { gap: 12, paddingVertical: 6 },
+  profileFormLabel: { color: colors.textPrimary, fontWeight: '600' },
+  avatarChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  avatarChoice: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatarChoiceLetter: { color: '#FFFFFF', fontWeight: '700' },
+  profileError: { color: colors.missed },
   profileHeaderCard: {
     backgroundColor: colors.card,
     borderRadius: radii.card,
@@ -563,125 +545,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  waterCard: {
-    backgroundColor: '#F0F9FF',
-    borderRadius: radii.card,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-    marginBottom: 16,
-    ...shadows.card,
-  },
-  waterHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  waterTitleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  waterIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#E0F2FE',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  waterTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0369A1',
-  },
-  waterSubtitle: {
-    fontSize: 11,
-    color: '#0284C7',
-    marginTop: 1,
-  },
-  waterStreakPill: {
-    backgroundColor: '#E0F2FE',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.chip,
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-  },
-  waterStreakPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0284C7',
-  },
-  waterProgressSection: {
-    marginBottom: 12,
-  },
-  waterProgressLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 6,
-  },
-  waterIntakeValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0369A1',
-  },
-  waterUnit: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#0284C7',
-  },
-  waterPercentText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0284C7',
-  },
-  waterBarTrack: {
-    height: 8,
-    backgroundColor: '#E0F2FE',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  waterBarFill: {
-    height: '100%',
-    backgroundColor: '#0284C7',
-    borderRadius: 4,
-  },
-  waterActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  waterBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-    paddingVertical: 8,
-    borderRadius: radii.button,
-    gap: 4,
-  },
-  waterBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0369A1',
-  },
-  waterResetBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.button,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   sectionCard: {
     backgroundColor: colors.card,
     borderRadius: radii.card,
@@ -731,34 +594,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     ...shadows.card,
   },
-  badgeMiniLocked: {
-    backgroundColor: '#EBE9F5',
-  },
   badgeMiniName: {
     fontSize: 11,
     color: colors.textSecondary,
     textAlign: 'center',
-  },
-  goalsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  },
-  goalChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.background,
-    borderRadius: radii.chip,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  goalChipText: {
-    fontSize: fontSizes.caption,
-    fontWeight: '600',
-    color: colors.textPrimary,
   },
   menuContainer: {
     backgroundColor: colors.card,

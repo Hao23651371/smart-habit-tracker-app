@@ -1,13 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { habitApi } from '../api/habitApi';
 import { Habit } from '../types';
+import { useAppSelector } from '../store/store';
 
 export function useHabits() {
   const queryClient = useQueryClient();
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
   const habitsQuery = useQuery({
     queryKey: ['habits'],
     queryFn: habitApi.getHabits,
+    enabled: isAuthenticated,
   });
 
   const createHabitMutation = useMutation({

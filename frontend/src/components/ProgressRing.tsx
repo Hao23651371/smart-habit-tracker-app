@@ -1,7 +1,16 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import Animated, {
+  useSharedValue,
+  useAnimatedProps,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 import { colors, fontSizes } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeContext';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export interface ProgressRingProps {
   progress: number; // 0 đến 100
@@ -18,14 +27,33 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   size = 90,
   strokeWidth = 9,
   color = colors.primary,
-  backgroundColor = colors.borderLight,
+  backgroundColor,
   showText = true,
   centerText,
 }) => {
+  const { themeColors } = useAppTheme();
   const clampedProgress = Math.min(Math.max(progress, 0), 100);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (circumference * clampedProgress) / 100;
+
+  const animatedProgress = useSharedValue(clampedProgress);
+
+  useEffect(() => {
+    animatedProgress.value = withTiming(clampedProgress, {
+      duration: 550,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [clampedProgress, animatedProgress]);
+
+  const animatedProps = useAnimatedProps(() => {
+    const offset = circumference - (circumference * animatedProgress.value) / 100;
+    return {
+      strokeDashoffset: offset,
+    };
+  });
+
+  const ringBg = backgroundColor ?? themeColors.borderLight;
+  const staticOffset = circumference - (circumference * clampedProgress) / 100;
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
@@ -35,23 +63,38 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={backgroundColor}
+          stroke={ringBg}
           strokeWidth={strokeWidth}
           fill="none"
         />
-        {/* Vòng tiến độ */}
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={clampedProgress === 100 ? colors.success : color}
-          strokeWidth={strokeWidth}
-          strokeDasharray={`${circumference} ${circumference}`}
-          strokeDashoffset={strokeDashoffset}
-          strokeLinecap="round"
-          fill="none"
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
+        {/* Vòng tiến độ: Web dùng Circle trực tiếp siêu nhẹ, Mobile dùng AnimatedCircle mượt */}
+        {Platform.OS === 'web' ? (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={clampedProgress === 100 ? colors.success : color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${circumference} ${circumference}`}
+            strokeDashoffset={staticOffset}
+            strokeLinecap="round"
+            fill="none"
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        ) : (
+          <AnimatedCircle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={clampedProgress === 100 ? colors.success : color}
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${circumference} ${circumference}`}
+            animatedProps={animatedProps}
+            strokeLinecap="round"
+            fill="none"
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        )}
       </Svg>
 
       {showText && (
@@ -59,7 +102,10 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           <Text
             style={[
               styles.percentText,
-              { color: clampedProgress === 100 ? colors.success : colors.textPrimary },
+              {
+                color:
+                  clampedProgress === 100 ? colors.success : themeColors.textPrimary,
+              },
             ]}
           >
             {centerText !== undefined ? centerText : `${Math.round(clampedProgress)}%`}

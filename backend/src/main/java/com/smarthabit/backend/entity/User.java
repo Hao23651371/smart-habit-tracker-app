@@ -12,6 +12,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 @Builder
@@ -40,13 +42,37 @@ public class User {
     private String fullName;
 
     private String avatar;
+    private String avatarColor;
+    private String bio;
 
     @Builder.Default
     private String role = "ROLE_USER";
+
+    private UserOnboarding onboarding;
 
     @CreatedDate
     private Instant createdAt;
 
     @LastModifiedDate
     private Instant updatedAt;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UserOnboarding {
+        @Builder.Default
+        private boolean completed = false;
+
+        @Builder.Default
+        private List<String> goals = new ArrayList<>();
+
+        private String priorityReason;
+
+        @Builder.Default
+        private String level = "moderate";
+
+        @Builder.Default
+        private List<String> reminderSlots = new ArrayList<>(List.of("morning", "evening"));
+    }
 }

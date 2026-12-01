@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeContext';
 
 export interface ScreenContainerProps {
   children: React.ReactNode;
@@ -30,6 +31,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { themeColors } = useAppTheme();
   const isWide = width >= 768;
 
   // Tính toán khoảng cách an toàn phía trên (Top Safe Area Inset) để tránh thanh tác vụ (Status Bar)
@@ -56,11 +58,11 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: themeColors.background }]}>
       {scrollable ? (
         <ScrollView
           ref={scrollRef}
-          style={styles.scrollView}
+          style={[styles.scrollView, { backgroundColor: themeColors.background }]}
           contentContainerStyle={[
             styles.scrollContent,
             { paddingTop: topPadding },

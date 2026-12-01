@@ -104,7 +104,7 @@ export function useAchievements() {
           _id: `ua_${ach.code.toLowerCase()}`,
           userId: 'currentUser',
           achievementId: ach._id,
-          unlockedAt: new Date().toISOString(),
+          unlockedAt: '',
           achievement: ach,
         });
       }
