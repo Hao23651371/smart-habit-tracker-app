@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  Keyboard,
   KeyboardAvoidingView,
+  TextInput,
   Platform,
   Alert,
 } from 'react-native';
@@ -24,6 +26,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -124,12 +127,23 @@ export default function LoginScreen() {
     }, 1000);
   };
 
+  const revealFocusedField = () => {
+    if (Platform.OS !== 'android' || !Keyboard.isVisible() || forgotPasswordVisible) return;
+
+    const focusedField = TextInput.State.currentlyFocusedInput();
+    if (focusedField) {
+      scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(focusedField, 16, true);
+    }
+  };
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
       style={styles.keyboardContainer}
     >
       <ScrollView
+        ref={scrollRef}
+        onLayout={revealFocusedField}
         contentContainerStyle={[
           styles.scrollContent,
           {

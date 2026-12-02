@@ -106,12 +106,7 @@ export default function TabLayout() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
-    // Android resizes the tab navigator when the keyboard opens. Hide the
-    // mobile tab bar during text entry so the five tabs stay out of the way.
-    if (Platform.OS === 'web' || isWide) {
-      setKeyboardVisible(false);
-      return;
-    }
+    if (Platform.OS === 'web') return;
 
     const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
       setKeyboardVisible(true);
@@ -124,7 +119,7 @@ export default function TabLayout() {
       showSubscription.remove();
       hideSubscription.remove();
     };
-  }, [isWide]);
+  }, []);
 
   // 1. Chiều cao tab bar: khoảng 64 + safe area bottom inset, không để bị cắt chữ
   const bottomInset = Math.max(insets.bottom, 8);
@@ -141,14 +136,13 @@ export default function TabLayout() {
       {/* Phần nội dung màn hình Tabs chuẩn Expo Router */}
       <View style={styles.screenWrapper}>
         <Tabs
-          screenOptions={{
+          screenOptions={({ route }) => ({
             headerShown: false,
-            tabBarStyle: isWide
+            tabBarStyle: isWide || keyboardVisible
               ? { display: 'none' }
-              : keyboardVisible
-                ? { display: 'none' }
               : [
                   styles.bottomBarContainer,
+                  route.name !== 'ai' && styles.overlayTabBar,
                   {
                     backgroundColor: themeColors.card,
                     borderTopColor: themeColors.border,
@@ -169,7 +163,7 @@ export default function TabLayout() {
             ],
             tabBarActiveTintColor: colors.primary,
             tabBarInactiveTintColor: themeColors.textSecondary,
-          }}
+          })}
         >
           <Tabs.Screen
             name="index"
@@ -307,11 +301,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    ...shadows.floating,
+  },
+  overlayTabBar: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    ...shadows.floating,
   },
   tabBarItem: {
     paddingVertical: 4,

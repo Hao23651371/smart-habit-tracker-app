@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radii, fontSizes, shadows } from '../theme/tokens';
 import { useAppTheme } from '../theme/ThemeContext';
 
@@ -34,7 +35,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
+      <SafeAreaProvider style={styles.overlay}>
         {/* Nền tối phía sau: chạm vào để đóng BottomSheet */}
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -47,7 +48,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           style={styles.sheetContainer}
           pointerEvents="box-none"
         >
-          <View style={[styles.sheetBody, { backgroundColor: themeColors.card }]}>
+          <SafeAreaView
+            edges={['bottom', 'left', 'right']}
+            style={[styles.sheetBody, { backgroundColor: themeColors.card }]}
+          >
             {/* Thanh kéo trang trí */}
             <View style={styles.dragHandleContainer}>
               <View style={[styles.dragHandle, { backgroundColor: themeColors.border }]} />
@@ -67,9 +71,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
             {/* Nội dung (hỗ trợ cuộn mượt mà không bị nuốt cử chỉ cảm ứng) */}
             <View style={styles.content}>{children}</View>
-          </View>
+          </SafeAreaView>
         </KeyboardAvoidingView>
-      </View>
+      </SafeAreaProvider>
     </Modal>
   );
 };
@@ -92,7 +96,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.card + 4,
     borderTopRightRadius: radii.card + 4,
     paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    paddingBottom: 24,
     maxHeight: '100%',
     ...shadows.floating,
   },

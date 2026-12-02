@@ -10,6 +10,7 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -76,13 +77,13 @@ const QUICK_PROMPT_CATEGORIES: QuickPromptItem[] = [
 
 export default function AiScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const {
     messages,
     suggestions,
     isSending,
     sendMessage,
     clearChat,
-    isLoadingSuggestions,
     isRefreshingSuggestions,
     refreshSuggestions,
   } = useChat();
@@ -230,7 +231,7 @@ export default function AiScreen() {
 
             <View style={[styles.guideScopeBox, styles.guideRuleBox]}>
               <Text style={styles.guideSectionTitle}>🛡️ Ràng buộc & Phong cách hỗ trợ:</Text>
-              <Text style={styles.guideBullet}>• <Text style={styles.boldText}>Xưng hô:</Text> Xưng "mình", gọi "bạn" thân thiện, tôn trọng và truyền cảm hứng.</Text>
+              <Text style={styles.guideBullet}>• <Text style={styles.boldText}>Xưng hô:</Text>{' Xưng "mình", gọi "bạn" thân thiện, tôn trọng và truyền cảm hứng.'}</Text>
               <Text style={styles.guideBullet}>• <Text style={styles.boldText}>Súc tích:</Text> Trả lời ngắn gọn (2-4 đoạn), cuối mỗi câu luôn có đề xuất hoặc hỏi lại ý kiến bạn.</Text>
               <Text style={styles.guideBullet}>• <Text style={styles.boldText}>Ràng buộc an toàn:</Text> Trợ lý chuyên về thói quen; sẽ từ chối lịch sự nếu hỏi bậy, thô tục hoặc các chủ đề ngoài phạm vi (chính trị, code lập trình, kê đơn thuốc...).</Text>
             </View>
@@ -300,35 +301,32 @@ export default function AiScreen() {
           ))}
         </ScrollView>
       </View>
+    </View>
+  );
 
-      {/* Ô nhập tin nhắn + Nút gửi */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-      >
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.textInput}
-            placeholder="Hỏi trợ lý (ví dụ: cách giữ chuỗi uống nước)..."
-            placeholderTextColor={colors.textMuted}
-            value={inputText}
-            onChangeText={setInputText}
-            onSubmitEditing={() => handleSend()}
-            returnKeyType="send"
-            multiline={false}
-          />
-          <TouchableOpacity
-            onPress={() => handleSend()}
-            disabled={!inputText.trim() || isSending}
-            style={[
-              styles.sendButton,
-              (!inputText.trim() || isSending) && styles.sendButtonDisabled,
-            ]}
-          >
-            <Feather name="send" size={17} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
+  const composer = (
+    <View style={[styles.composerFooter, { maxWidth: width >= 768 ? 1132 : 512 }]}>
+      <View style={styles.inputContainer}>
+        <TextInput
+          style={styles.textInput}
+          placeholder="Hỏi trợ lý (ví dụ: cách giữ chuỗi uống nước)..."
+          placeholderTextColor={colors.textMuted}
+          value={inputText}
+          onChangeText={setInputText}
+          onSubmitEditing={() => handleSend()}
+          returnKeyType="send"
+        />
+        <TouchableOpacity
+          onPress={() => handleSend()}
+          disabled={!inputText.trim() || isSending}
+          style={[
+            styles.sendButton,
+            (!inputText.trim() || isSending) && styles.sendButtonDisabled,
+          ]}
+        >
+          <Feather name="send" size={17} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 
@@ -372,8 +370,12 @@ export default function AiScreen() {
     </View>
   );
 
-  return (
-    <ScreenContainer scrollable={true} scrollRef={scrollRef}>
+  const screen = (
+    <ScreenContainer
+      scrollRef={scrollRef}
+      contentContainerStyle={activeTab === 0 ? styles.chatScrollContent : undefined}
+      floatingAction={activeTab === 0 ? composer : undefined}
+    >
       <AppHeader
         title="Trợ lý thói quen ✨"
         rightIcon={activeTab === 0 ? 'rotate-ccw' : undefined}
@@ -433,9 +435,30 @@ export default function AiScreen() {
       </BottomSheet>
     </ScreenContainer>
   );
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      style={styles.keyboardContainer}
+    >
+      {screen}
+    </KeyboardAvoidingView>
+  );
 }
 
 const styles = StyleSheet.create({
+  keyboardContainer: {
+    flex: 1,
+  },
+  chatScrollContent: {
+    paddingBottom: 8,
+  },
+  composerFooter: {
+    alignSelf: 'center',
+    width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
   chatWrapper: {
     width: '100%',
   },
