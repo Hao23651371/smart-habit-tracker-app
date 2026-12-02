@@ -77,8 +77,8 @@ public class JwtService {
             if (keyBytes.length >= 32) {
                 return Keys.hmacShaKeyFor(keyBytes);
             }
-        } catch (IllegalArgumentException ignored) {
-            // Fallback when JWT_SECRET is a plain string (e.g. contains '-' or non-Base64 chars)
+        } catch (RuntimeException ignored) {
+            // Fallback when JWT_SECRET is a plain string (DecodingException / IllegalArgumentException)
         }
         try {
             byte[] hashed = MessageDigest.getInstance("SHA-256")
