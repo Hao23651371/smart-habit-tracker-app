@@ -25,22 +25,6 @@ npx expo start
 * Bấm phím `a` để mở trên Android Emulator.
 * Quét mã QR bằng ứng dụng Expo Go trên điện thoại thật.
 
-## Cập nhật giao diện trên Android
-
-Từ thư mục `frontend`, tạo APK có hỗ trợ EAS Update rồi cài APK lên điện thoại:
-
-```bash
-npx eas-cli@latest build --platform android --profile preview
-```
-
-Với những lần sửa giao diện hoặc ảnh tương thích sau đó, phát hành lên kênh mà APK theo dõi:
-
-```bash
-npx eas-cli@latest update --platform android --channel preview --environment preview --message "Cập nhật giao diện"
-```
-
-Ứng dụng kiểm tra và tải cập nhật khi mở. Đóng hẳn rồi mở lại ứng dụng để dùng bản vừa tải. Nếu thay đổi phần native, ví dụ nâng Expo SDK hoặc thêm thư viện native, hãy build APK mới.
-
 ---
 
 ## ⚙️ Cấu hình Mock Data & Backend API

@@ -8,12 +8,6 @@
     "scheme": "smarthabit",
     "userInterfaceStyle": "automatic",
     "description": "Ứng dụng rèn luyện thói quen thông minh, Atomic Habits & Trợ lý AI",
-    "runtimeVersion": {
-      "policy": "fingerprint"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/477403cc-270d-4272-8dbc-a02cbd4a4df0"
-    },
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
@@ -50,16 +44,6 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    },
-    "extra": {
-      "router": {
-        "asyncRoutes": {
-          "web": true
-        }
-      },
-      "eas": {
-        "projectId": "477403cc-270d-4272-8dbc-a02cbd4a4df0"
-      }
     }
   }
 }

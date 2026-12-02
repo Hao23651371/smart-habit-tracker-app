@@ -8,28 +8,17 @@ import Constants from 'expo-constants';
 // Cờ sử dụng Mock Data (luôn false vì dùng CSDL MongoDB thật)
 export const USE_MOCK = false;
 
-const RELEASE_API_BASE_URL = 'https://smart-habit-tracker-app.onrender.com/api';
-const apiUrlOverride = process.env.EXPO_PUBLIC_API_URL;
-
 /**
  * Tự động xác định URL Backend:
- * - Bản phát hành Android/iOS dùng Render, cả khi cập nhật qua EAS Update.
- * - Khi phát triển, dùng localhost trên web hoặc địa chỉ Metro trên thiết bị.
+ * - Trên Web: kết nối qua http://localhost:8080/api
+ * - Trên Mobile (Expo Go / Android / iOS): Tự động lấy IP máy tính từ hostUri của Metro (ví dụ: 192.168.1.91:8080/api)
  */
 function resolveApiBaseUrl(): string {
-  if (apiUrlOverride) {
-    return apiUrlOverride;
-  }
-
   if (Platform.OS === 'web') {
-    return 'http://localhost:8080/api';
+    return process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api';
   }
 
-  if (!__DEV__) {
-    return RELEASE_API_BASE_URL;
-  }
-
-  // Tự động phân giải IP cho thiết bị thật / máy ảo Android Studio khi chạy Local
+  // Tự động phân giải IP cho thiết bị thật / máy ảo Android Studio
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
@@ -44,10 +33,10 @@ function resolveApiBaseUrl(): string {
     return 'http://10.0.2.2:8080/api';
   }
 
-  return 'http://localhost:8080/api';
+  return process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080/api';
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
-// Dành thêm thời gian để Render khởi động khi ứng dụng kết nối tới máy chủ.
-export const API_TIMEOUT = apiUrlOverride || API_BASE_URL === RELEASE_API_BASE_URL ? 60000 : 15000;
+// Thời gian chờ API (ms)
+export const API_TIMEOUT = 10000;
